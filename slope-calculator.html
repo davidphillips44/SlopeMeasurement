@@ -1,0 +1,211 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <!--
+    Slope Calculator HTML
+    Written by M365 Copilot, prompted by David Phillips.
+    Hosted by SAFECOM IT and embedded in CFS’s ArcGIS Portal Experience Builder
+    (https://cfs.geohub.sa.gov.au/portal/apps/experiencebuilder/builder/?id=dda5bc7ccba24c1ca26d2df444304cdb)
+    in November 2025, for use by the CFS Development Assessment Service.
+  -->
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>📐 Slope Calculator</title>
+  <style>
+    :root {
+      --green-text: #0b6e2e;       /* dark green */
+      --green-bg: #e6f4ea;         /* light green */
+      --panel-bg: #f2f2f2;         /* light grey */
+      --border: #dcdcdc;           /* soft border */
+      --text: #222;                /* body text */
+      --accent: #0079c1;           /* subtle calcite-like blue */
+    }
+
+    /* Reset / base */
+    * { box-sizing: border-box; }
+    html, body { height: 100%; }
+    body {
+      margin: 0; padding: 0;
+      font-family: "Segoe UI", Roboto, "Avenir Next", Helvetica, Arial, sans-serif;
+      color: var(--text);
+      background: #fff;
+    }
+
+    /* Compact, responsive container that fills the embed region */
+    .wrap {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-auto-rows: max-content;
+      align-content: start;
+      gap: 8px;
+      padding: 10px;
+    }
+
+    .title {
+      font-weight: 600;
+      color: var(--text);
+      font-size: clamp(14px, 3.8vw, 16px);
+    }
+
+    .hint {
+      background: var(--green-bg);
+      color: var(--green-text);
+      border: 1px solid #cfe8d7;
+      border-radius: 4px;
+      padding: 8px;
+      font-size: clamp(12px, 3.6vw, 14px);
+      line-height: 1.35;
+    }
+
+    label {
+      display: block;
+      font-size: clamp(12px, 3.6vw, 13px);
+      margin-top: 2px;
+      margin-bottom: 4px;
+    }
+
+    input[type="number"] {
+      width: 100%;
+      padding: 8px 10px;
+      font-size: clamp(13px, 3.8vw, 14px);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      outline: none;
+      transition: border-color 0.15s ease;
+    }
+    input[type="number"]:focus {
+      border-color: var(--accent);
+    }
+
+    .panel {
+      background: var(--panel-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 8px 10px;
+    }
+
+    .panel h2 {
+      margin: 0 0 6px 0;
+      font-size: clamp(13px, 3.8vw, 15px);
+      font-weight: 600;
+    }
+
+    .row {
+      display: grid;
+      grid-template-columns: auto 1fr;
+      gap: 8px;
+      align-items: center;
+      margin: 4px 0;
+    }
+
+    .key { color: #444; font-size: clamp(12px, 3.6vw, 13px); }
+    .val { font-weight: 600; font-variant-numeric: tabular-nums; font-size: clamp(13px, 3.8vw, 14px); }
+
+    .muted { color: #777; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="title">📐 Slope Calculator</div>
+
+    <div class="hint">Paste the 'Horizontal' and 'Vertical' measurements from above. If the slope is downhill, you must manually enter it as negative (e.g. -5).</div>
+
+    <div>
+      <label for="run">Horizontal (Run):</label>
+      <input id="run" type="number" step="any" inputmode="decimal" />
+    </div>
+
+    <div>
+      <label for="rise">Vertical (Rise):</label>
+      <input id="rise" type="number" step="any" inputmode="decimal" />
+    </div>
+
+    <div class="panel" aria-live="polite">
+      <h2>Calculated Slope</h2>
+      <div class="row"><div class="key">Degrees:</div><div id="deg" class="val muted">—</div></div>
+      <div class="row"><div class="key">Percentage:</div><div id="pct" class="val muted">—</div></div>
+      <div class="row"><div class="key">Ratio:</div><div id="ratio" class="val muted">—</div></div>
+    </div>
+  </div>
+
+  <script>
+    const runEl = document.getElementById('run');
+    const riseEl = document.getElementById('rise');
+    const degEl = document.getElementById('deg');
+    const pctEl = document.getElementById('pct');
+    const ratioEl = document.getElementById('ratio');
+
+    function formatNumber(n, dp) {
+      // Ensure trailing zeros for fixed decimal places
+      return Number.isFinite(n) ? n.toFixed(dp) : '—';
+    }
+
+    function update() {
+      const run = parseFloat(runEl.value);
+      const rise = parseFloat(riseEl.value);
+
+      // Only compute when both inputs have valid numbers
+      if (!Number.isFinite(run) || !Number.isFinite(rise)) {
+        degEl.textContent = '—';
+        pctEl.textContent = '—';
+        ratioEl.textContent = '—';
+        degEl.classList.add('muted');
+        pctEl.classList.add('muted');
+        ratioEl.classList.add('muted');
+        return;
+      }
+
+      // Degrees
+      let degrees;
+      if (run === 0) {
+        // Vertical line: ±90 depending on rise sign
+        degrees = rise >= 0 ? 90 : -90;
+      } else {
+        degrees = Math.atan2(rise, run) * (180 / Math.PI);
+      }
+
+      // Percentage
+      let pct;
+      if (run === 0) {
+        pct = (rise >= 0 ? Infinity : -Infinity);
+      } else {
+        pct = (rise / run) * 100;
+      }
+
+      // Ratio (normalized as 1 : N, sign carried on the first term)
+      let ratioText;
+      if (rise === 0 && run === 0) {
+        ratioText = '—';
+      } else if (rise === 0) {
+        ratioText = '0:∞';
+      } else {
+        const sign = rise < 0 ? '-' : '';
+        const N = Math.abs(run) / Math.abs(rise);
+        ratioText = `${sign}1:${N.toFixed(1)}`;
+      }
+
+      // Write values
+      degEl.textContent = `${formatNumber(degrees, 2)}°`;
+      pctEl.textContent = Number.isFinite(pct) ? `${formatNumber(pct, 2)}%` : (pct > 0 ? '∞%' : '-∞%');
+      ratioEl.textContent = ratioText;
+
+      // Unmute once we have results
+      degEl.classList.remove('muted');
+      pctEl.classList.remove('muted');
+      ratioEl.classList.remove('muted');
+    }
+
+    // Update calculations as the user types or pastes
+    ['input', 'change'].forEach(ev => {
+      runEl.addEventListener(ev, update);
+      riseEl.addEventListener(ev, update);
+    });
+
+    // Optional: update after paste completes
+    runEl.addEventListener('paste', () => setTimeout(update, 0));
+    riseEl.addEventListener('paste', () => setTimeout(update, 0));
+  </script>
+</body>
+</html>
